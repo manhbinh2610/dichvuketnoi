@@ -1,0 +1,466 @@
+openapi: 3.1.0
+
+info:
+  title: Core Business - Access Gate API
+  version: 1.0.0
+  description: |
+    API contract between Core Business and Access Gate for Smart Campus Lab02.
+  contact:
+    name: Hoang Van Xanh
+    email: xanhbl2005@gmail.com
+
+servers:
+  - url: http://localhost:4010
+    description: Prism mock server
+
+tags:
+  - name: Health
+    description: Service health check
+  - name: Access Logs
+    description: Access log APIs
+  - name: Gates
+    description: Gate status APIs
+  - name: Cards
+    description: Card information APIs
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      operationId: getHealth
+      summary: Health check
+      description: Check whether Access Gate service is running.
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                ok:
+                  value:
+                    status: ok
+                    service: access-gate
+                    time: '2026-05-19T08:00:00Z'
+
+  /access/logs/recent:
+    get:
+      tags:
+        - Access Logs
+      operationId: getRecentAccessLogs
+      summary: Get recent access logs
+      description: Core Business retrieves recent card swipe logs from Access Gate for audit and monitoring.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of logs to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Recent access logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLogPage'
+              examples:
+                success:
+                  value:
+                    items:
+                      - logId: LOG-2026-0001
+                        cardId: CARD-001
+                        gateId: GATE-01
+                        direction: IN
+                        timestamp: '2026-05-19T08:00:00Z'
+                        status: ALLOWED
+                        operatorNote: null
+                    nextCursor: null
+                    hasMore: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /access/logs/{logId}:
+    get:
+      tags:
+        - Access Logs
+      operationId: getAccessLogById
+      summary: Get access log detail
+      description: Core Business retrieves detail of a specific access log by logId.
+      parameters:
+        - name: logId
+          in: path
+          required: true
+          description: Access log identifier.
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 80
+          example: LOG-2026-0001
+      responses:
+        '200':
+          description: Access log detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLog'
+              examples:
+                success:
+                  value:
+                    logId: LOG-2026-0001
+                    cardId: CARD-001
+                    gateId: GATE-01
+                    direction: IN
+                    timestamp: '2026-05-19T08:00:00Z'
+                    status: ALLOWED
+                    operatorNote: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /gates/{gateId}/status:
+    get:
+      tags:
+        - Gates
+      operationId: getGateStatus
+      summary: Get gate status
+      description: Core Business checks whether a gate is open, closed, offline, or under maintenance.
+      parameters:
+        - name: gateId
+          in: path
+          required: true
+          description: Gate identifier.
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 80
+          example: GATE-01
+      responses:
+        '200':
+          description: Gate status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateStatus'
+              examples:
+                online:
+                  value:
+                    gateId: GATE-01
+                    status: CLOSED
+                    updatedAt: '2026-05-19T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /cards/{cardId}:
+    get:
+      tags:
+        - Cards
+      operationId: getCardById
+      summary: Get card information
+      description: Core Business retrieves card information from Access Gate for verification and audit.
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          description: Card identifier.
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 80
+          example: CARD-001
+      responses:
+        '200':
+          description: Card information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+              examples:
+                physical:
+                  value:
+                    cardType: PHYSICAL
+                    cardId: CARD-001
+                    ownerId: USER-001
+                    ownerName: Nguyen Van A
+                    status: ACTIVE
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - service
+        - time
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+          example: ok
+        service:
+          type: string
+          example: access-gate
+        time:
+          type: string
+          format: date-time
+          example: '2026-05-19T08:00:00Z'
+
+    AccessLogPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessLog'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+          example: null
+        hasMore:
+          type: boolean
+          example: false
+
+    AccessLog:
+      type: object
+      additionalProperties: false
+      required:
+        - logId
+        - cardId
+        - gateId
+        - direction
+        - timestamp
+        - status
+        - operatorNote
+      properties:
+        logId:
+          type: string
+          example: LOG-2026-0001
+        cardId:
+          type: string
+          example: CARD-001
+        gateId:
+          type: string
+          example: GATE-01
+        direction:
+          type: string
+          enum:
+            - IN
+            - OUT
+          example: IN
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-05-19T08:00:00Z'
+        status:
+          type: string
+          enum:
+            - ALLOWED
+            - DENIED
+          example: ALLOWED
+        operatorNote:
+          type:
+            - string
+            - 'null'
+          example: null
+
+    GateStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - gateId
+        - status
+        - updatedAt
+      properties:
+        gateId:
+          type: string
+          example: GATE-01
+        status:
+          type: string
+          enum:
+            - OPEN
+            - CLOSED
+            - OFFLINE
+            - MAINTENANCE
+          example: CLOSED
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-05-19T08:00:00Z'
+
+    Card:
+      oneOf:
+        - $ref: '#/components/schemas/PhysicalCard'
+        - $ref: '#/components/schemas/MobileCard'
+      discriminator:
+        propertyName: cardType
+        mapping:
+          PHYSICAL: '#/components/schemas/PhysicalCard'
+          MOBILE: '#/components/schemas/MobileCard'
+
+    PhysicalCard:
+      type: object
+      additionalProperties: false
+      required:
+        - cardType
+        - cardId
+        - ownerId
+        - ownerName
+        - status
+      properties:
+        cardType:
+          type: string
+          const: PHYSICAL
+          example: PHYSICAL
+        cardId:
+          type: string
+          example: CARD-001
+        ownerId:
+          type: string
+          example: USER-001
+        ownerName:
+          type: string
+          example: Nguyen Van A
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - BLOCKED
+            - EXPIRED
+          example: ACTIVE
+
+    MobileCard:
+      type: object
+      additionalProperties: false
+      required:
+        - cardType
+        - cardId
+        - ownerId
+        - deviceId
+        - status
+      properties:
+        cardType:
+          type: string
+          const: MOBILE
+          example: MOBILE
+        cardId:
+          type: string
+          example: CARD-002
+        ownerId:
+          type: string
+          example: USER-002
+        deviceId:
+          type: string
+          example: DEVICE-001
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - BLOCKED
+            - EXPIRED
+          example: ACTIVE
+
+    Problem:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://campus.local/errors/not-found
+        title:
+          type: string
+          example: Resource not found
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          example: 404
+        detail:
+          type:
+            - string
+            - 'null'
+          example: Requested resource does not exist.
+        traceId:
+          type:
+            - string
+            - 'null'
+          example: TRACE-2026-0001
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://campus.local/errors/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Missing bearer token.
+            traceId: TRACE-2026-0001
+
+    NotFound:
+      description: Requested resource was not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://campus.local/errors/not-found
+            title: Resource not found
+            status: 404
+            detail: Requested resource does not exist.
+            traceId: TRACE-2026-0002
+
+    InternalServerError:
+      description: Unexpected server error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://campus.local/errors/internal
+            title: Internal server error
+            status: 500
+            detail: Unexpected error occurred.
+            traceId: TRACE-2026-0003
